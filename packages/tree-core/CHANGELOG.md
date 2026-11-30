@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.2](https://github.com/MoLow/reporters/compare/tree-core-v2.1.1...tree-core-v2.1.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **tree-core:** stop a null-prototype error cause from crashing the run ([#320](https://github.com/MoLow/reporters/issues/320)) ([398b7d1](https://github.com/MoLow/reporters/commit/398b7d10063aeb981e74c26a24af90c91e62b111))
+
 ## [2.1.1](https://github.com/MoLow/reporters/compare/tree-core-v2.1.0...tree-core-v2.1.1) (2026-09-14)
 
 
