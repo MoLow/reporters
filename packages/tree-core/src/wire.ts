@@ -1,4 +1,5 @@
 import type { TestEvent, TestEventData } from './types.ts';
+import { inspectHookText, toText } from './internal.ts';
 
 // Loaded via getBuiltinModule so bundling this file for the browser stays
 // possible; there flattenError never sees a live Error — only Node does.
@@ -23,12 +24,13 @@ function flattenError(raw: unknown): unknown {
     code?: unknown; failureType?: unknown;
   };
   return {
-    message: err.message ?? String(err),
+    message: err.message ?? toText(err),
     stack: inspectedStack(raw) ?? err.stack,
     name: err.name,
     code: typeof err.code === 'string' ? err.code : undefined,
     failureType: typeof err.failureType === 'string' ? err.failureType : undefined,
-    cause: err.cause instanceof Error ? flattenError(err.cause) : err.cause,
+    // JSON drops a symbol-keyed hook, so a hook-only cause would arrive as `{}`.
+    cause: err.cause instanceof Error ? flattenError(err.cause) : inspectHookText(err.cause) ?? err.cause,
   };
 }
 

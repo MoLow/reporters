@@ -107,6 +107,16 @@ test('entryFile survives the wire', () => {
   assert.strictEqual(wire.data.file, '/helper.mjs');
 });
 
+test('a cause holding only an inspect hook crosses the wire as its text', () => {
+  const cause = { __proto__: null, [Symbol.for('nodejs.util.inspect.custom')]: () => '[Circular object]' };
+  const error = Object.assign(new Error('wrapper'), { cause });
+  const line = serializeWireLine({
+    type: 'test:fail', data: { name: 't', nesting: 0, file: '/a.test.mjs', details: { error } },
+  });
+  const { details } = (JSON.parse(line) as TestEvent).data;
+  assert.strictEqual((details?.error as { cause?: unknown }).cause, '[Circular object]');
+});
+
 test('an absent entryFile adds no field (pre-v26.6 streams)', () => {
   const wire = toWireEvent({ type: 'test:start', data: { name: 't', nesting: 0, file: '/a.test.mjs' } });
   assert.ok(!('entryFile' in wire.data));

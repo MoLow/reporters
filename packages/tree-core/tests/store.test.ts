@@ -118,6 +118,31 @@ test('empty-message cause falls back to the stack first line', () => {
   assert.strictEqual(node.error?.message, 'TimeoutError: The operation was aborted due to timeout');
 });
 
+test('a cause rebuilt as a null-prototype object takes its message from the inspect hook', () => {
+  const store = createTreeStore();
+  // The shapes node:test's deserializeError gives a custom-inspected or circular cause.
+  const inspected = { __proto__: null, [Symbol.for('nodejs.util.inspect.custom')]: () => 'ApiException { code: 500 }' };
+  const circular = { __proto__: null, [Symbol.for('nodejs.util.inspect.custom')]: () => '[Circular object]' };
+  const wrap = (cause: unknown) => Object.assign(new Error('wrapper'), { cause });
+  apply(store, [
+    { type: 'test:fail', data: { name: 'a', nesting: 0, file: '/a.test.js', testId: 1, details: { error: wrap(inspected) } } },
+    { type: 'test:fail', data: { name: 'b', nesting: 0, file: '/a.test.js', testId: 2, details: { error: wrap(circular) } } },
+    { type: 'test:complete', data: { name: 'b', nesting: 0, file: '/a.test.js', testId: 2, details: { passed: false, error: wrap(circular) } } },
+  ]);
+  const [a, b] = store.getSnapshot().root.children[0].children;
+  assert.strictEqual(a.error?.message, 'ApiException { code: 500 }');
+  assert.strictEqual(b.error?.message, '[Circular object]');
+});
+
+test('a null-prototype cause with no inspect hook falls back to its object tag', () => {
+  const store = createTreeStore();
+  const error = Object.assign(new Error('wrapper'), { cause: Object.create(null) });
+  apply(store, [
+    { type: 'test:fail', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, details: { error } } },
+  ]);
+  assert.strictEqual(store.getSnapshot().root.children[0].children[0].error?.message, '[object Object]');
+});
+
 test('skip maps to its own status; todo status is reserved for failing todos', () => {
   const store = createTreeStore();
   apply(store, [

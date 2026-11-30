@@ -8,6 +8,33 @@ export const SEP = '\0';
 
 export const TERMINAL: ReadonlySet<TestStatus> = new Set(['passed', 'failed', 'skipped', 'todo']);
 
+const inspectCustom = Symbol.for('nodejs.util.inspect.custom');
+
+/** The text a value's `util.inspect.custom` hook renders, if it has one that
+ *  works without arguments. The test runner rebuilds a cross-process error
+ *  cause it could not v8-serialize (a custom-inspected or circular one) as a
+ *  null-prototype object holding nothing but such a hook. */
+export function inspectHookText(value: unknown): string | undefined {
+  if (value == null || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
+  try {
+    const hook = (value as Record<symbol, unknown>)[inspectCustom];
+    const text = typeof hook === 'function' ? hook.call(value) : undefined;
+    return typeof text === 'string' ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `String(value)` that never throws: a null-prototype object has no
+ *  toString/valueOf for `String` to call. */
+export function toText(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return inspectHookText(value) ?? Object.prototype.toString.call(value);
+  }
+}
+
 export interface InternalNode {
   key: string;
   testId: number | undefined;
