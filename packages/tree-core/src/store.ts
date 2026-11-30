@@ -12,7 +12,7 @@ import type {
   TreeStore,
 } from './types.ts';
 import {
-  makeNode, REPL, ROOT_KEY, SEP, TERMINAL, type InternalNode,
+  makeNode, REPL, ROOT_KEY, SEP, TERMINAL, toText, type InternalNode,
 } from './internal.ts';
 import {
   createExactResolver, createLegacyResolver, type Resolver, type ResolverContext,
@@ -49,9 +49,9 @@ function serializeError(raw: unknown): SerializedError | undefined {
   const cause = (err.cause ?? err) as { message?: string; stack?: string; name?: string };
   // A cause whose message/name live on prototype getters (e.g. DOMException) loses them
   // when v8-serialized across the test-runner IPC boundary; the stack string keeps the
-  // real "Name: message" first line, so fall back to it before the generic String().
+  // real "Name: message" first line, so fall back to it before the generic toText().
   return {
-    message: cause?.message || cause?.stack?.split('\n', 1)[0] || String(cause),
+    message: cause?.message || cause?.stack?.split('\n', 1)[0] || toText(cause),
     stack: cause?.stack,
     name: cause?.name,
     // Read off the ERR_TEST_FAILURE wrapper, not the cause we unwrap to: for the
