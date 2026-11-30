@@ -134,13 +134,22 @@ test('a cause rebuilt as a null-prototype object takes its message from the insp
   assert.strictEqual(b.error?.message, '[Circular object]');
 });
 
-test('a null-prototype cause with no inspect hook falls back to its object tag', () => {
+test('a null-prototype cause with no usable inspect hook falls back to its object tag', () => {
   const store = createTreeStore();
-  const error = Object.assign(new Error('wrapper'), { cause: Object.create(null) });
-  apply(store, [
-    { type: 'test:fail', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, details: { error } } },
-  ]);
-  assert.strictEqual(store.getSnapshot().root.children[0].children[0].error?.message, '[object Object]');
+  const custom = Symbol.for('nodejs.util.inspect.custom');
+  const causes = [
+    Object.create(null),
+    { __proto__: null, [custom]: () => 42 },
+    { __proto__: null, [custom]: () => { throw new Error('hook failed'); } },
+  ];
+  apply(store, causes.map((cause, i) => ({
+    type: 'test:fail' as const,
+    data: {
+      name: `t${i}`, nesting: 0, file: '/a.test.js', testId: i + 1, details: { error: Object.assign(new Error('wrapper'), { cause }) },
+    },
+  })));
+  const messages = store.getSnapshot().root.children[0].children.map((node) => node.error?.message);
+  assert.deepStrictEqual(messages, ['[object Object]', '[object Object]', '[object Object]']);
 });
 
 test('skip maps to its own status; todo status is reserved for failing todos', () => {

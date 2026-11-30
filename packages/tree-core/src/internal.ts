@@ -15,7 +15,7 @@ const inspectCustom = Symbol.for('nodejs.util.inspect.custom');
  *  cause it could not v8-serialize (a custom-inspected or circular one) as a
  *  null-prototype object holding nothing but such a hook. */
 export function inspectHookText(value: unknown): string | undefined {
-  if (value == null || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
+  if (value === null || typeof value !== 'object') return undefined;
   try {
     const hook = (value as Record<symbol, unknown>)[inspectCustom];
     const text = typeof hook === 'function' ? hook.call(value) : undefined;
