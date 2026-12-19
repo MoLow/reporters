@@ -8,13 +8,10 @@ Object {
 		<testcase name=\"is ok\" time=\"*\" classname=\"tests\"/>
 		<testcase name=\"fails\" time=\"*\" classname=\"tests\" failure=\"this is an error\">
 			<failure type=\"testCodeFailure\" message=\"this is an error\">
-Error [ERR_TEST_FAILURE]: this is an error
-    at async Promise.all (index 0) {
+[Error [ERR_TEST_FAILURE]: this is an error] {
   code: 'ERR_TEST_FAILURE',
   failureType: 'testCodeFailure',
   cause: Error: this is an error
-      *
-      at async Promise.all (index 0)
       *
 }
 			</failure>
