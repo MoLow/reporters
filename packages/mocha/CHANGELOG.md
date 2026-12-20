@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.4](https://github.com/MoLow/reporters/compare/mocha-v2.0.3...mocha-v2.0.4) (2026-12-20)
+
+
+### Miscellaneous Chores
+
+* update snapshots ([#324](https://github.com/MoLow/reporters/issues/324)) ([8012a83](https://github.com/MoLow/reporters/commit/8012a8393225697fad5d6b7e8037d79f832b1039))
+
 ## [2.0.3](https://github.com/MoLow/reporters/compare/mocha-v2.0.2...mocha-v2.0.3) (2026-09-02)
 
 

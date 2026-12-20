@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.1.5](https://github.com/MoLow/reporters/compare/gh-v2.1.4...gh-v2.1.5) (2026-12-20)
+
+
+### Miscellaneous Chores
+
+* update snapshots ([#322](https://github.com/MoLow/reporters/issues/322)) ([a97550a](https://github.com/MoLow/reporters/commit/a97550ae58a6f2183ef71b0d38f1491a963ea7ef))
+* update snapshots ([#324](https://github.com/MoLow/reporters/issues/324)) ([8012a83](https://github.com/MoLow/reporters/commit/8012a8393225697fad5d6b7e8037d79f832b1039))
+
 ## [2.1.4](https://github.com/MoLow/reporters/compare/gh-v2.1.3...gh-v2.1.4) (2026-09-09)
 
 
