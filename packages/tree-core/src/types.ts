@@ -59,8 +59,7 @@ export interface TestNode {
   type: NodeType;
   status: TestStatus;
   durationMs?: number;
-  /** Writer wall-clock (`t` of the event that set it running); viewers diff
-   *  stamps against each other, never against their own clock. */
+  /** Writer wall-clock (`t` of the event that set it running), in epoch ms. */
   startedAt?: number;
   error?: SerializedError;
   messages: TestMessage[];
@@ -97,9 +96,8 @@ export interface TreeSnapshot {
   summary?: SummaryData;
   /** Current attempt (0-based) under --test-rerun-failures; absent otherwise. */
   attempt?: number;
-  /** Stamp range of the run so far — the run's elapsed wall-clock is
-   *  `lastT - firstT`, independent of when a viewer joined. `firstT` reaches
-   *  before the first stamped line when a finish-first node's backdated start
+  /** Stamp range through the last event, excluding any quiet time since.
+   *  `firstT` reaches before the first stamped line when a finish-first node's backdated start
    *  does (head-truncated log). Absent when the stream carries no stamps
    *  (logs from older writers). */
   clock?: { firstT: number; lastT: number };

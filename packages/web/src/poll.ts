@@ -2,6 +2,8 @@ import type { TestEvent } from '@reporters/tree-core';
 
 export interface PullResult {
   events: TestEvent[];
+  /** Server epoch time at performance.now() = 0, when Date is readable. */
+  serverOrigin?: number;
   /** True when a read that asked for a Range got the whole body back, so
    *  `events` repeats what was already applied; the caller should rebuild its
    *  store from scratch before applying them. The unranged first read of a
@@ -50,6 +52,9 @@ export function createNdjsonReader(url: string, fetchImpl: FetchLike = fetch) {
     const res = await fetchImpl(url, ranged ? { headers: { Range: `bytes=${offset}-` } } : {});
     if (res.status === 416) return { events: [], reset: false };
 
+    // Sample before reading the body: a large initial download can take seconds.
+    const date = Date.parse(res.headers?.get('Date') ?? '');
+    const serverOrigin = Number.isFinite(date) ? date - performance.now() : undefined;
     const text = await res.text();
     let reset = false;
     if (res.status !== 206) {
@@ -73,7 +78,7 @@ export function createNdjsonReader(url: string, fetchImpl: FetchLike = fetch) {
         // ignore malformed lines
       }
     }
-    return { events, reset };
+    return { events, reset, serverOrigin };
   }
 
   return { pull };
