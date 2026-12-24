@@ -21,6 +21,8 @@ export interface InternalNode {
   nesting: number;
   type: NodeType;
   status: TestStatus;
+  // A log or a child's parentId can introduce a test before it is scheduled.
+  hasLifecycle?: boolean;
   durationMs?: number;
   startedAt?: number;
   error?: SerializedError;

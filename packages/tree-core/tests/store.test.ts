@@ -480,6 +480,34 @@ test('unstamped events leave startedAt and the stream clock unset', () => {
 // test:log is execution-ordered and bypasses the per-file declaration buffer, so
 // it can be the very first sight of a test. Measured on a real v26.6.0 stream, a
 // suite's `s.log()` precedes that suite's own test:enqueue.
+test('a filtered suite that only logs never contributes a row or a count', () => {
+  const store = createTreeStore();
+  const empty = store.getSnapshot().counts;
+  store.apply({ type: 'test:log', data: { name: 'filtered', file: '/a.js', testId: 1, nesting: 0, message: 'hi' } });
+  assert.deepStrictEqual(store.getSnapshot().counts, empty);
+  apply(store, [
+    { type: 'test:pass', data: { name: 'kept', file: '/b.js', testId: 1, nesting: 0 } },
+    { type: 'test:summary', data: { success: true } },
+  ]);
+  const { root, counts } = store.getSnapshot();
+  assert.deepStrictEqual(counts, { ...empty, total: 1, passed: 1 });
+  assert.deepStrictEqual(root.children.map((file) => file.name), ['/b.js']);
+});
+
+test('a parent known only by its log shows its real children without adding a queued test', () => {
+  const store = createTreeStore();
+  apply(store, [
+    { type: 'test:log', data: { name: 'parent', file: '/a.js', testId: 1, nesting: 0, message: 'hi' } },
+    { type: 'test:complete', data: { name: 'child', file: '/a.js', testId: 2, parentId: 1, nesting: 1, details: { passed: true } } },
+  ]);
+  const { root, counts } = store.getSnapshot();
+  const parent = root.children[0].children[0];
+  assert.strictEqual(parent.children[0].name, 'child');
+  assert.strictEqual(parent.status, 'passed');
+  assert.strictEqual(counts.total, 1);
+  assert.strictEqual(counts.queued, 0);
+});
+
 test('a log arriving before its test is enqueued still attaches to it', () => {
   const store = createTreeStore();
   apply(store, [
@@ -488,6 +516,7 @@ test('a log arriving before its test is enqueued still attaches to it', () => {
   ]);
   const node = store.getSnapshot().root.children[0].children[0];
   assert.strictEqual(node.name, 'suite a');
+  assert.strictEqual(node.counts.queued, 1);
   assert.deepStrictEqual(node.messages, [{ kind: 'log', message: 'suite log', level: 'info', t: 10 }]);
 });
 
@@ -496,6 +525,7 @@ test('a log resolves under its parent test, not the file', () => {
   apply(store, [
     { type: 'test:dequeue', data: { name: 'parent', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0 } },
     { type: 'test:log', data: { name: 'child', nesting: 1, file: '/a.test.js', testId: 2, parentId: 1, message: 'from the child' } },
+    { type: 'test:dequeue', data: { name: 'child', nesting: 1, file: '/a.test.js', testId: 2, parentId: 1 } },
   ]);
   const parent = store.getSnapshot().root.children[0].children[0];
   assert.strictEqual(parent.name, 'parent');
@@ -534,6 +564,7 @@ test('a log level comes from the payload when it names a known level', () => {
     { type: 'test:log', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0, message: 'u', data: { level: 'nope' } } },
     { type: 'test:log', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0, message: 'n', data: { attempt: 2 } } },
     { type: 'test:log', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0, message: 'p', data: 'just a string' } },
+    { type: 'test:start', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0 } },
   ]);
   const node = store.getSnapshot().root.children[0].children[0];
   assert.deepStrictEqual(node.messages.map((m) => [m.message, m.level]), [
@@ -545,6 +576,7 @@ test('the payload is kept on the message', () => {
   const store = createTreeStore();
   apply(store, [
     { type: 'test:log', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0, message: 'm', data: { userId: 42 } } },
+    { type: 'test:pass', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, parentId: 0 } },
   ]);
   const node = store.getSnapshot().root.children[0].children[0];
   assert.deepStrictEqual(node.messages[0].data, { userId: 42 });

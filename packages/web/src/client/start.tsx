@@ -66,6 +66,7 @@ function injectStyles(): void {
 
 interface StreamView {
   snapshot: TreeSnapshot;
+  timeOrigin?: number;
   streaming: boolean;
   pending: boolean;
   loadError: boolean;
@@ -97,7 +98,7 @@ function useReportStream(src: string | undefined, fetchImpl: FetchLike | undefin
       // Poll until the run reports a final summary, then stop.
       for (;;) {
         try {
-          const { events, reset } = await reader.pull();
+          const { events, reset, serverOrigin } = await reader.pull();
           if (cancelled) return;
           if (reset) store = createTreeStore();
           for (const event of events) store.apply(event);
@@ -108,9 +109,19 @@ function useReportStream(src: string | undefined, fetchImpl: FetchLike | undefin
             });
             return;
           }
-          setView((prev) => (events.length || reset || prev.pending || prev.loadError ? {
-            snapshot, streaming: true, pending: false, loadError: false,
-          } : prev));
+          const now = performance.now();
+          const localOrigin = Date.now() - now;
+          setView((prev) => {
+            if (!events.length && !reset && !prev.pending && !prev.loadError) return prev;
+            // HTTP Date has second precision and events can arrive late. Keep
+            // the monotonic clock advancing even when a poll falls behind it.
+            const timeOrigin = snapshot.clock ? Math.max(
+              prev.timeOrigin ?? serverOrigin ?? localOrigin,
+              serverOrigin ?? -Infinity,
+              snapshot.clock.lastT - now,
+            ) : undefined;
+            return { snapshot, timeOrigin, streaming: true, pending: false, loadError: false };
+          });
         } catch (err) {
           // Never received any data yet: the source is missing/unreachable —
           // surface the error screen. Once data has arrived, treat failures as
@@ -184,7 +195,7 @@ export function TestReportViewer({
   useInsertionEffect(() => { injectStyles(); }, []);
   useEffect(() => { initTooltips(); }, []);
   const {
-    snapshot, streaming, pending, loadError, retry,
+    snapshot, timeOrigin, streaming, pending, loadError, retry,
   } = useReportStream(src, fetchImpl, pollMs);
   // Read before the first badge is written, so restoring can't hand back a
   // title of our own making.
@@ -195,6 +206,7 @@ export function TestReportViewer({
   return (
     <TreeView
       snapshot={snapshot}
+      timeOrigin={timeOrigin}
       streaming={streaming}
       pending={pending}
       loadError={loadError}
