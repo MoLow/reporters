@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.4](https://github.com/MoLow/reporters/compare/web-v3.5.3...web-v3.5.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** preserve live durations on refresh and exclude log-only tests from counts ([#325](https://github.com/MoLow/reporters/issues/325)) ([f4912aa](https://github.com/MoLow/reporters/commit/f4912aa4092d557266a75e7f9e21f10e667b59d0))
+
 ## [3.5.3](https://github.com/MoLow/reporters/compare/web-v3.5.2...web-v3.5.3) (2026-09-14)
 
 
