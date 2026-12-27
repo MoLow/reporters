@@ -82,6 +82,48 @@ test('renders rows from the stream and stops polling at the summary', async () =
   await act(async () => root.unmount());
 });
 
+test('a passing report hides suites filtered out after logging', async () => {
+  const log = '{"type":"test:log","data":{"name":"filtered","file":"other.js","testId":1,"nesting":0,"message":"hi"}}';
+  const { fetchImpl } = fakeSource(`${log}\n${LOG}\n${SUMMARY}\n`);
+  const { root, el } = mount();
+  await act(async () => {
+    root.render(React.createElement(TestReportViewer, { src: '/run.ndjson', fetch: fetchImpl }));
+  });
+  assert.match(el.textContent!, /Passing/);
+  assert.doesNotMatch(el.textContent!, /other\.js|1queued/);
+});
+
+for (const serverDate of [true, false]) {
+  test(`reload includes quiet time using ${serverDate ? 'HTTP Date' : 'the local clock'}`, async (t) => {
+    const body = [
+      '{"type":"test:dequeue","t":0,"data":{"name":"suite","type":"suite","file":"a.js","testId":1,"nesting":0}}',
+      '{"type":"test:dequeue","t":300000,"data":{"name":"child","file":"a.js","parentId":1,"testId":2,"nesting":1}}',
+    ].join('\n');
+    t.mock.method(Date, 'now', () => (serverDate ? 5_000_000 : 900_000));
+    let elapsed = 0;
+    t.mock.method(performance, 'now', () => elapsed);
+    const { state, fetchImpl } = fakeSource(`${body}\n`);
+    const fetchWithDate: typeof fetchImpl = async (...args) => {
+      const response = await fetchImpl(...args);
+      if (serverDate) response.headers.set('Date', new Date(900_000).toUTCString());
+      return response;
+    };
+    const { root, el } = mount();
+    await act(async () => {
+      root.render(React.createElement(TestReportViewer, {
+        src: '/run.ndjson', fetch: fetchWithDate, pollMs: 10,
+      }));
+    });
+    assert.match(el.querySelector('.verdict-sub')!.textContent!, /15m 0s/);
+    assert.deepStrictEqual(Array.from(el.querySelectorAll('.dur'), (d) => d.textContent), ['15m 0s', '15m 0s', '10m 0s']);
+    elapsed = 2_000;
+    state.body += '{"type":"test:log","t":301000,"data":{"name":"child","file":"a.js","parentId":1,"testId":2,"nesting":1,"message":"late"}}\n';
+    await tick(30);
+    assert.match(el.querySelector('.verdict-sub')!.textContent!, /15m 2s/);
+    assert.strictEqual(el.querySelectorAll('.dur')[2].textContent, '10m 2s');
+  });
+}
+
 test('unmount stops polling a live stream', async () => {
   const { state, fetchImpl } = fakeSource(`${LOG}\n`);
   const { root } = mount();

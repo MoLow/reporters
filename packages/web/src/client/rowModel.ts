@@ -32,18 +32,6 @@ export function nodeDuration(node: TestNode): number {
 }
 
 /**
- * The client's fix on the stream's clock: `lastT` is the newest writer stamp
- * seen, `receivedAt` the client clock (performance.now) when it arrived. The
- * pair projects the writer's "now" between polls, so live counters tick
- * smoothly yet always measure writer-stamp against writer-stamp — a viewer
- * that joins (or reloads) mid-run still shows true elapsed times.
- */
-export interface LiveClock {
-  lastT: number;
-  receivedAt: number;
-}
-
-/**
  * A descendant that would count toward a duration but carries no stamp — a
  * mixed old/new-writer log. A span would silently drop it, so its container
  * must fall back to summing instead. Anything measured counts (suites too);
@@ -94,9 +82,8 @@ export function liveNodeDuration(
   node: TestNode,
   now: number,
   since: Map<string, number>,
-  clock?: LiveClock | null,
+  streamNow?: number,
 ): number {
-  const streamNow = clock ? clock.lastT + (now - clock.receivedAt) : null;
   if (!isContainer(node) && node.status === 'running') {
     if (streamNow != null && node.startedAt != null) return Math.max(0, streamNow - node.startedAt);
     if (!since.has(node.key)) since.set(node.key, now); // first sight: start the clock
@@ -108,7 +95,7 @@ export function liveNodeDuration(
     const span = stampedSpan(node, streamNow);
     if (span) return Math.max(0, span.end - span.start);
   }
-  return node.children.reduce((total, child) => total + liveNodeDuration(child, now, since, clock), 0);
+  return node.children.reduce((total, child) => total + liveNodeDuration(child, now, since, streamNow), 0);
 }
 
 /**

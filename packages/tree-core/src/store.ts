@@ -194,7 +194,8 @@ export function createTreeStore(): TreeStore {
     return open;
   }
 
-  function assignFields(node: InternalNode, data: TestEventData): void {
+  function assignFields(node: InternalNode, data: TestEventData, isLog = false): void {
+    if (!isLog) node.hasLifecycle = true;
     if (data.entryFile != null) node.entryFile = data.entryFile;
     if (data.name != null) node.name = data.name;
     if (data.nesting != null) node.nesting = data.nesting;
@@ -206,7 +207,8 @@ export function createTreeStore(): TreeStore {
     if (data.type === 'suite') node.type = 'suite';
   }
 
-  function upsertFromTestEvent(data: TestEventData, mutate: (node: InternalNode) => void): void {
+  function upsertFromTestEvent(event: TestEvent, mutate: (node: InternalNode) => void): void {
+    const { data } = event;
     const gk = resolver.groupKey(data);
     const node = resolver.instance(data, gk);
     // Execution-ordered placement is provisional (parentId is ambiguous across
@@ -225,7 +227,7 @@ export function createTreeStore(): TreeStore {
     nestingMap.set(data.nesting ?? 0, node.key);
     lastByGroupNesting.set(gk, nestingMap);
     lastByNesting.set(data.nesting ?? 0, node.key);
-    assignFields(node, data);
+    assignFields(node, data, event.type === 'test:log');
     mutate(node);
   }
 
@@ -448,7 +450,7 @@ export function createTreeStore(): TreeStore {
         // Note: don't record "last started" here — enqueue/dequeue are eager, so
         // it would mis-attribute diagnostics. That's recorded on test:start,
         // which arrives in report order alongside diagnostics.
-        upsertFromTestEvent(data, (node) => {
+        upsertFromTestEvent(event, (node) => {
           if (TERMINAL.has(node.status)) return;
           node.status = type === 'test:dequeue' ? 'running' : 'queued';
           if (node.status === 'running') node.startedAt ??= currentT;
@@ -488,7 +490,7 @@ export function createTreeStore(): TreeStore {
         }
         if (data.testId == null) break;
         const status = statusFromComplete(data);
-        upsertFromTestEvent(data, (node) => {
+        upsertFromTestEvent(event, (node) => {
           backdateStart(node, data);
           noteAttempt(node, data);
           node.status = status;
@@ -536,7 +538,7 @@ export function createTreeStore(): TreeStore {
           ctx.group(data).messages.push(message);
           break;
         }
-        upsertFromTestEvent(data, (node) => { node.messages.push(message); });
+        upsertFromTestEvent(event, (node) => { node.messages.push(message); });
         break;
       }
       case 'test:diagnostic': {
@@ -603,17 +605,16 @@ export function createTreeStore(): TreeStore {
   }
 
   // A helper's group can end up empty once its subtests re-link under their
-  // real parents in other groups; don't render such husks. Likewise a
-  // placeholder created for an unresolved parentId whose children have since
-  // re-linked away: it never got an event of its own, so it has no name.
+  // real parents in other groups; don't render such husks.
   function isEmptyFileNode(node: TestNode): boolean {
     return node.type === 'file' && node.children.length === 0
       && node.stdout.length === 0 && node.stderr.length === 0 && node.messages.length === 0;
   }
 
   function isEmptyPlaceholder(node: TestNode): boolean {
-    return node.type === 'test' && node.name === '' && node.children.length === 0
-      && node.messages.length === 0;
+    // Node can log from a suite before filtering it out. Keep its messages
+    // internally, but only expose it if it or a descendant actually runs or queues.
+    return (node.type === 'test' || node.type === 'suite') && node.counts.total === 0;
   }
 
   function build(key: string): TestNode {
@@ -621,7 +622,7 @@ export function createTreeStore(): TreeStore {
     const children = internal.childKeys.map(build)
       .filter((child) => !isEmptyFileNode(child) && !isEmptyPlaceholder(child));
     const counts = emptyCounts();
-    if (children.length === 0 && internal.type !== 'file' && internal.type !== 'root') {
+    if (children.length === 0 && internal.hasLifecycle) {
       counts.total = 1;
       counts[internal.status] += 1;
       if (internal.passedOnAttempt != null && internal.status === 'passed') counts.carried = 1;
@@ -633,7 +634,7 @@ export function createTreeStore(): TreeStore {
       // Once it settles it leaves the counts again: totals stay leaves-only.
       // Only the deepest such node in a branch counts: an ancestor that is
       // merely awaiting a running descendant is already represented by it.
-      if ((internal.type === 'test' || internal.type === 'suite') && !TERMINAL.has(internal.status)
+      if (internal.hasLifecycle && !TERMINAL.has(internal.status)
         && counts[internal.status] === 0) {
         counts[internal.status] += 1;
         counts.total += 1;
@@ -650,12 +651,12 @@ export function createTreeStore(): TreeStore {
         counts.total += 1;
       }
     }
-    // File and root nodes have no result event of their own; derive their
+    // Files, the root and provisional parents have no test result; derive their
     // status from their descendants — and from the wrapper's own liveness,
     // which outlives the last settled test (hooks, subtests still to come).
     let { status } = internal;
     let error = internal.error ?? internal.wrapperError;
-    if (internal.type === 'file' || internal.type === 'root') {
+    if (!internal.hasLifecycle) {
       if (counts.failed > 0) status = 'failed';
       else if (internal.wrapperFailed) {
         // The wrapper failed with every child settled green: the failure is
