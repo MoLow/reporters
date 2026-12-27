@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.5](https://github.com/MoLow/reporters/compare/web-v3.5.4...web-v3.5.5) (2026-12-27)
+
+
+### Bug Fixes
+
+* **web:** style only the search box's own icon, not every svg inside it ([#326](https://github.com/MoLow/reporters/issues/326)) ([f3d2095](https://github.com/MoLow/reporters/commit/f3d20958f79e841f25c0098ff2e84ff072a2bff7))
+
 ## [3.5.4](https://github.com/MoLow/reporters/compare/web-v3.5.3...web-v3.5.4) (2026-12-27)
 
 
