@@ -135,7 +135,7 @@ button { font-family: inherit; } input { font-family: inherit; }
 .chip-label { color: var(--dim); font-weight: 500; }
 .tools { margin-left: auto; display: flex; gap: 9px; align-items: center; }
 .search { position: relative; display: flex; align-items: center; }
-.search svg { position: absolute; left: 11px; color: var(--faint); pointer-events: none; }
+.search > svg { position: absolute; left: 11px; color: var(--faint); pointer-events: none; }
 .search input { background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); font-size: 13px; padding: 7px 12px 7px 32px; border-radius: 10px; width: 188px; outline: none; }
 .btn { display: inline-flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--dim); border-radius: 10px; padding: 7px 11px; font-size: 12px; cursor: pointer; transition: background .13s, color .13s, transform .13s; }
 .btn[data-on="true"] { color: var(--fg); border-color: var(--line-2); background: var(--raise); }
