@@ -114,7 +114,7 @@ export function toWireEvent(event: TestEvent): TestEvent {
   const d = event.data ?? {};
   const data: TestEventData = {};
   const t = event.t;
-  if (d.tagFilters != null) data.tagFilters = d.tagFilters;
+  if (event.type === 'test:config' && d.testTagFilters != null) data.testTagFilters = d.testTagFilters;
   if (d.name != null) data.name = d.name;
   if (d.nesting != null) data.nesting = d.nesting;
   if (d.file != null) data.file = d.file;

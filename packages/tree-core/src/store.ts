@@ -427,10 +427,9 @@ export function createTreeStore(): TreeStore {
     // `file`; map it to the resolved absolute path so both group together.
     if (resolver.isFileLevel(data) && data.name !== data.file) fileAlias.set(data.name!, data.file!);
     switch (type) {
-      case 'reporters:run':
-        if (Array.isArray(data.tagFilters) && data.tagFilters.every((value) => typeof value === 'string')) {
-          tagFilters = data.tagFilters;
-        }
+      case 'test:config':
+        tagFilters = Array.isArray(data.testTagFilters) && data.testTagFilters.every((value) => typeof value === 'string')
+          ? data.testTagFilters : undefined;
         break;
       case 'test:enqueue':
       case 'test:dequeue':

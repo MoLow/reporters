@@ -12,27 +12,27 @@ export function TagConditions({ filters }: { filters: string[] }) {
       <dialog
         ref={dialog}
         className="condition-modal"
-        aria-label="Command tag conditions"
+        aria-label="Run tag conditions"
         onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}
       >
         <div className="pop-head">
           <div className="pop-heading">
             <div className="pop-title">Tag conditions</div>
-            <div className="pop-path">Filters requested by the command</div>
+            <div className="pop-path">Effective filters reported by the test runner</div>
           </div>
           <button type="button" className="pbtn pbtn-x" aria-label="Close tag conditions" onClick={() => dialog.current?.close()}>✕</button>
         </div>
-        <div className="condition-body" role="region" aria-label="Command tag conditions" tabIndex={0}>
+        <div className="condition-body" role="region" aria-label="Run tag conditions" tabIndex={0}>
           <div className="condition-help">
             {filters.length === 1
-              ? 'One --experimental-test-tag-filter value.'
-              : `${filters.length} separate --experimental-test-tag-filter values, combined with AND. All must match.`}
+              ? 'One tag-filter value.'
+              : `${filters.length} separate tag-filter values, combined with AND. All must match.`}
             {' '}Within each value, NOT binds before AND, then OR.
           </div>
           {filters.map((filter, index) => (
             <React.Fragment key={index}>
               {index > 0 ? <div className="condition-join">AND</div> : null}
-              <div className="condition-help">Flag value {index + 1}</div>
+              <div className="condition-help">Filter value {index + 1}</div>
               <div className="condition-expression" aria-label={filter}>
                 {tagTokens(filter).map((token, position) => {
                   const operator = TAG_OPERATORS.get(token.toLowerCase());
@@ -50,7 +50,7 @@ export function TagConditions({ filters }: { filters: string[] }) {
             <summary>Original expressions</summary>
             {filters.map((filter, index) => (
               <div key={index}>
-                <div className="condition-help">Flag value {index + 1}</div>
+                <div className="condition-help">Filter value {index + 1}</div>
                 <pre>{filter}</pre>
               </div>
             ))}

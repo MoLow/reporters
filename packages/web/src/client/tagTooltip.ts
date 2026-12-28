@@ -24,9 +24,9 @@ export function tagTooltip(tags: readonly string[], evaluate: EvaluateTagRules):
   line(`${count(included.length)} supporting match: ${included.join(', ') || 'None'}`, 'tip-tag')
     .dataset.contributing = 'true';
   line(`${count(other.length)} not supporting match: ${other.join(', ') || 'None'}`, 'tip-tag');
-  line(result.matches ? 'Matches all flag values.' : 'Does not match all flag values.', 'tip-tag-note');
+  line(result.matches ? 'Matches all filter values.' : 'Does not match all filter values.', 'tip-tag-note');
   result.filters.forEach((filter, index) => {
-    line(`Flag value ${index + 1}: ${filter.matches ? 'matched' : 'not matched'}`, 'tip-tag-total');
+    line(`Filter value ${index + 1}: ${filter.matches ? 'matched' : 'not matched'}`, 'tip-tag-total');
     line(filter.reasons.join('; '), 'tip-tag-reasons');
   });
   return content;

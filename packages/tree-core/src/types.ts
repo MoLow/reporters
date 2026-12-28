@@ -91,7 +91,7 @@ export interface SummaryData {
 
 export interface TreeSnapshot {
   version: number;
-  /** The command's tag-filter expressions, when recorded by the reporter. */
+  /** Effective tag-filter expressions from the runner's `test:config` event. */
   tagFilters?: string[];
   root: TestNode;
   counts: Counts;
@@ -107,8 +107,8 @@ export interface TreeSnapshot {
 
 /** The fields of a `node:test` reporter event that the store consumes. */
 export interface TestEventData {
-  /** `reporters:run` only: the command's tag-filter expressions. */
-  tagFilters?: string[];
+  /** `test:config` only: the runner's effective tag-filter expressions. */
+  testTagFilters?: string[];
   name?: string;
   nesting?: number;
   file?: string;

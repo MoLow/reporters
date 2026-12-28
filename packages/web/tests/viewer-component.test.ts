@@ -142,7 +142,7 @@ test('unmount stops polling a live stream', async () => {
 test('tags collapse to one chip whose tooltip and row label carry the names', async () => {
   const tags = ['aws-rds-workflow-test', 'rds-tests-workflow-test'];
   const tagged = [
-    '{"type":"reporters:run","data":{"tagFilters":["smoke && !slow","api || unit"]}}',
+    '{"type":"test:config","data":{"mode":"cli","testTagFilters":["smoke && !slow","api || unit"]}}',
     `{"type":"test:pass","data":{"name":"tagged","nesting":0,"file":"t.test.js","tags":${JSON.stringify(tags)},"details":{"duration_ms":1},"testNumber":1}}`,
     '{"type":"test:pass","data":{"name":"single","nesting":0,"file":"t.test.js","tags":["smoke"],"details":{"duration_ms":1},"testNumber":2}}',
     '{"type":"test:pass","data":{"name":"plain","nesting":0,"file":"t.test.js","details":{"duration_ms":1},"testNumber":3}}',
@@ -173,7 +173,7 @@ test('tags collapse to one chip whose tooltip and row label carry the names', as
 test('test tag chips mark references while hover explains only successful conditions', async () => {
   const tags = ['SMOKE', 'aws-rds', 'flaky', 'unrelated', '<tag>'];
   const log = [
-    JSON.stringify({ type: 'reporters:run', data: { tagFilters: ['smoke or aws-* or !flaky or <tag>'] } }),
+    JSON.stringify({ type: 'test:config', data: { testTagFilters: ['smoke or aws-* or !flaky or <tag>'] } }),
     JSON.stringify({ type: 'test:pass', data: { name: 'tagged', nesting: 0, file: 't.test.js', tags } }),
     SUMMARY,
   ].join('\n');
@@ -194,7 +194,7 @@ test('test tag chips mark references while hover explains only successful condit
   assert.strictEqual(tooltip.querySelector('.tip-tag[data-contributing="true"]')!.textContent, '3 tags supporting match: SMOKE, aws-rds, <tag>');
   assert.strictEqual(tooltip.querySelector('.tip-tag:not([data-contributing])')!.textContent, '2 tags not supporting match: flaky, unrelated');
   assert.strictEqual(tooltip.querySelector('tag'), null, 'tag names remain text, never HTML');
-  assert.match(tooltip.textContent!, /Flag value 1: matched/);
+  assert.match(tooltip.textContent!, /Filter value 1: matched/);
   assert.doesNotMatch(tooltip.querySelector('.tip-tag-reasons')!.textContent!, /flaky/);
   chip.dispatchEvent(new dom.window.MouseEvent('pointerout', { bubbles: true }));
 });
@@ -203,7 +203,7 @@ test('hover lazily explains the successful wildcard branch, including after filt
   const tags = ['smoke', 'flaky', 'aws-rds'];
   const testEvent = JSON.stringify({ type: 'test:pass', data: { name: 'tagged', nesting: 0, file: 't.test.js', tags } });
   const source = (filters: string[]) => fakeSource([
-    JSON.stringify({ type: 'reporters:run', data: { tagFilters: filters } }), testEvent, SUMMARY, '',
+    JSON.stringify({ type: 'test:config', data: { mode: 'run', testTagFilters: filters } }), testEvent, SUMMARY, '',
   ].join('\n'));
   const { root, el } = mount();
   const first = source(['(smoke && api && !flaky) || (aws-*)']);
@@ -230,7 +230,7 @@ test('hover lazily explains the successful wildcard branch, including after filt
   chip.dispatchEvent(new dom.window.MouseEvent('pointerover', { bubbles: true }));
   await tick(160);
   assert.strictEqual(tooltip.querySelector('.tip-tag[data-contributing]')!.textContent, '0 tags supporting match: None');
-  assert.match(tooltip.textContent!, /Does not match all flag values/);
+  assert.match(tooltip.textContent!, /Does not match all filter values/);
   assert.strictEqual(tooltip.querySelector('.tip-tag-reasons')!.textContent, 'flaky: present');
   chip.dispatchEvent(new dom.window.MouseEvent('pointerout', { bubbles: true }));
 });
@@ -261,12 +261,38 @@ test('without command tag filters, tagged tests keep their original icon and too
   chip.dispatchEvent(new dom.window.MouseEvent('pointerout', { bubbles: true }));
 });
 
+test('tag-filter UI stays hidden for empty or invalid native config and legacy synthetic metadata', async () => {
+  for (const metadata of [
+    { type: 'test:config', data: { mode: 'run' } },
+    { type: 'test:config', data: { testTagFilters: [] } },
+    { type: 'test:config', data: { testTagFilters: ['smoke', 42] } },
+    { type: 'reporters:run', data: { tagFilters: ['smoke'] } },
+    { type: 'test:diagnostic', data: { testTagFilters: ['smoke'] } },
+  ]) {
+    const { fetchImpl } = fakeSource([
+      JSON.stringify(metadata),
+      JSON.stringify({ type: 'test:pass', data: { name: 'tagged', nesting: 0, file: 't.test.js', tags: ['smoke'] } }),
+      SUMMARY, '',
+    ].join('\n'));
+    const { root, el } = mount();
+    await act(async () => {
+      root.render(React.createElement(TestReportViewer, { src: '/no-filters.ndjson', fetch: fetchImpl }));
+    });
+    await tick(30);
+    assert.strictEqual(el.querySelector('.run-tag-filter'), null);
+    assert.strictEqual(el.querySelector('.condition-modal'), null);
+    assert.strictEqual(el.querySelector('.tagchip')!.hasAttribute('data-in-rules'), false);
+    assert.strictEqual(el.querySelector('.tagchip')!.getAttribute('data-tip'), 'Tag: smoke');
+    await act(async () => root.unmount());
+  }
+});
+
 test('command conditions render operators, tag labels, grouping and long expressions without losing source', async () => {
   const filters = [
     '(android and (api OR unit)) && not slow || !flaky',
     `constructor and ${'long-tag-'.repeat(80)} and aws-*`,
   ];
-  const metadata = JSON.stringify({ type: 'reporters:run', data: { tagFilters: filters } });
+  const metadata = JSON.stringify({ type: 'test:config', data: { mode: 'run', testTagFilters: filters } });
   const { fetchImpl } = fakeSource(`${metadata}\n${LOG}\n${SUMMARY}\n`);
   const { root, el } = mount();
   await act(async () => {
@@ -293,14 +319,14 @@ test('command conditions render operators, tag labels, grouping and long express
   assert.strictEqual(expressions[0].querySelectorAll('.condition-punctuation').length, 4);
   assert.strictEqual(expressions[1].querySelector('.condition-tag')!.textContent, 'constructor');
   assert.strictEqual(conditions.querySelector('.condition-join')!.textContent, 'AND');
-  assert.match(conditions.querySelector('.condition-help')!.textContent!, /2 separate --experimental-test-tag-filter values, combined with AND/);
+  assert.match(conditions.querySelector('.condition-help')!.textContent!, /2 separate tag-filter values, combined with AND/);
   assert.deepStrictEqual(
     [...conditions.querySelectorAll('.condition-source pre')].map((source) => source.textContent),
     filters,
   );
   assert.deepStrictEqual(
     [...conditions.querySelectorAll('.condition-source .condition-help')].map((label) => label.textContent),
-    ['Flag value 1', 'Flag value 2'],
+    ['Filter value 1', 'Filter value 2'],
   );
   await act(async () => { conditions.querySelector<HTMLButtonElement>('[aria-label="Close tag conditions"]')!.click(); });
   assert.strictEqual(conditions.open, false);
