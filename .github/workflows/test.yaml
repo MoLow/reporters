@@ -6,6 +6,18 @@ on:
     branches: [main, release-please--branches--main]
 
 jobs:
+  native-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: v27.0.0-alpha.0.6.0
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn build
+      - run: node --test packages/web/tests/integration.test.ts
+
   tests:
     runs-on: ubuntu-latest
     strategy:

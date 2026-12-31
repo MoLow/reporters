@@ -10,10 +10,10 @@ const events: TestEvent[] = [
   { type: 'test:pass', data: { name: 't', nesting: 0, file: '/a.test.js', testId: 1, details: { duration_ms: 1, error: new Error('x') } } },
 ];
 
-async function collect(): Promise<string[]> {
+async function collect(source: TestEvent[] = events): Promise<string[]> {
   const out: string[] = [];
   // open:false keeps it a pure emitter regardless of the ambient TTY.
-  for await (const chunk of web(events, { open: false })) out.push(chunk);
+  for await (const chunk of web(source, { open: false })) out.push(chunk);
   return out;
 }
 
@@ -35,6 +35,43 @@ test('web emits no HTML and every line ends with a newline', async () => {
   }
 });
 
+test('web preserves native CLI and programmatic configuration through wire and store replay', async () => {
+  const origArgv = process.execArgv;
+  process.execArgv = ['--experimental-test-tag-filter=ignored-cli-filter'];
+  try {
+    for (const mode of ['cli', 'run', 'file']) {
+      const config = { type: 'test:config', data: { mode, testTagFilters: ['smoke && !slow', 'api || unit'] } };
+      const out = await collect([config, ...events]);
+      const parsed = out.map((line) => JSON.parse(line));
+      assert.strictEqual(parsed.length, 3, 'one wire event per source event, with no synthetic metadata');
+      assert.strictEqual(parsed[0].type, 'test:config');
+      assert.deepStrictEqual(parsed[0].data.testTagFilters, config.data.testTagFilters);
+      assert.strictEqual(parsed[1].type, 'test:start');
+      const store = createTreeStore();
+      for (const event of parsed) store.apply(event);
+      assert.deepStrictEqual(store.getSnapshot().tagFilters, config.data.testTagFilters);
+      assert.strictEqual(store.getSnapshot().counts.total, 1);
+    }
+  } finally {
+    process.execArgv = origArgv;
+  }
+});
+
+test('CLI flags alone do not synthesize configuration or tag-filter metadata', async () => {
+  const origArgv = process.execArgv;
+  process.execArgv = ['--experimental-test-tag-filter=smoke', '--experimental-test-tag-filter', '!slow'];
+  try {
+    for (const source of [events, [{ type: 'test:config', data: {} }, ...events]]) {
+      const parsed = (await collect(source)).map((line) => JSON.parse(line));
+      assert.deepStrictEqual(parsed.map((event) => event.type), source.map((event) => event.type));
+      const store = createTreeStore();
+      for (const event of parsed) store.apply(event);
+      assert.strictEqual(store.getSnapshot().tagFilters, undefined);
+    }
+  } finally {
+    process.execArgv = origArgv;
+  }
+});
 test('web with open:true and no file destination serves + opens, and keeps stdout quiet', async () => {
   const origOpen = internals.openInBrowser;
   let opened: string | undefined;

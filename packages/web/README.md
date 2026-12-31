@@ -29,6 +29,30 @@ node --test-reporter=@reporters/web --test-reporter-destination=run.ndjson --tes
 On a dev machine that command does everything: it writes the NDJSON log **and**
 opens a live-updating browser view of the run.
 
+When Node emits a native [`test:config`](https://nodejs.org/api/test.html#event-testconfig)
+event with non-empty `testTagFilters`, the header shows the **Tag conditions**
+button, which opens a modal with the run's effective tag-filter
+expressions: tag chips, AND/OR/NOT operators, and parentheses. Long expressions
+wrap and scroll inside the modal, with the original expressions available.
+These are preserved in the NDJSON log's `test:config` event, so reopening the
+report retains them. Separate filter values are numbered and combined with AND,
+whether configured through CLI flags, a configuration file, or programmatic `run()`.
+There is no CLI-argument fallback or synthetic metadata event. Without this
+event, or when it contains no tag filters, the condition button and rule
+highlighting are hidden; the existing per-test tag icons and tooltips are unchanged.
+When filters are available, test tag icons are highlighted when their tags appear in the rules;
+hover over the icon to evaluate the full conditions. The tooltip
+groups tags that **support the match** separately from other tags and explains
+each filter value using present/absent conditions. Failed OR branches do not
+contribute tags; all successful alternatives do. A negated condition can match
+through an absent tag, so a matching test can have zero supporting tags.
+Filter values must all match. If any fails, the tooltip reports no overall
+match rather than highlighting partial success.
+
+Expressions are compiled once without `eval`; explanations are computed lazily
+and cached by normalized tag set for the current run and filters. The icon itself
+still indicates a reference, including negations, rather than a match verdict.
+
 ## Viewing a run
 
 The NDJSON is rendered by the tree viewer, reached three ways:
@@ -69,9 +93,18 @@ the same run state, rendered in the browser instead of the terminal.
 
 ## Consuming the NDJSON from your own tooling
 
-Every line is one JSON-encoded `node:test` event, so the log is easy to feed
-into dashboards, notifiers or CI annotations — not just the viewer. Failure
-events carry the error on `data.details.error`:
+Every line is one JSON-encoded event, so the log is easy to feed into dashboards,
+notifiers or CI annotations — not just the viewer. The wire format preserves the
+fields consumed by the viewer, including effective tag filters from Node's native
+`test:config` event:
+
+```json
+{"type":"test:config","t":1794990224396,"data":{"testTagFilters":["smoke && !slow","api || unit"]}}
+```
+
+Each `testTagFilters` entry is one effective filter expression, in runner-provided
+order. Availability depends on the Node version emitting `test:config`, not a
+version check in the viewer. Failure events carry the error on `data.details.error`:
 
 ```jsonc
 {

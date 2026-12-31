@@ -7,6 +7,29 @@ function apply(store: ReturnType<typeof createTreeStore>, events: TestEvent[]) {
   for (const event of events) store.apply(event);
 }
 
+test('only native test:config supplies tag-filter metadata, without creating test nodes', () => {
+  const store = createTreeStore();
+  assert.strictEqual(store.getSnapshot().tagFilters, undefined);
+  store.apply({ type: 'reporters:run', data: { tagFilters: ['legacy'] } } as unknown as TestEvent);
+  store.apply({ type: 'test:diagnostic', data: { testTagFilters: ['not-config'] } });
+  assert.strictEqual(store.getSnapshot().tagFilters, undefined);
+  store.apply({ type: 'test:config', data: { testTagFilters: ['smoke && !flaky', 'aws-*'] } });
+  const snapshot = store.getSnapshot();
+  assert.deepStrictEqual(snapshot.tagFilters, ['smoke && !flaky', 'aws-*']);
+  assert.strictEqual(snapshot.counts.total, 0);
+  assert.deepStrictEqual(snapshot.root.children, []);
+  assert.strictEqual(snapshot.summary, undefined);
+});
+
+test('empty, missing or malformed config filters cannot leave stale tag-filter metadata', () => {
+  const store = createTreeStore();
+  for (const testTagFilters of [undefined, [], null, 'smoke', ['smoke', 42]]) {
+    store.apply({ type: 'test:config', data: { testTagFilters: ['previous'] } });
+    store.apply({ type: 'test:config', data: { testTagFilters } } as unknown as TestEvent);
+    assert.deepStrictEqual(store.getSnapshot().tagFilters, Array.isArray(testTagFilters) && !testTagFilters.length ? [] : undefined);
+  }
+});
+
 test('a single passing top-level test builds root > file > test', () => {
   const store = createTreeStore();
   apply(store, [
