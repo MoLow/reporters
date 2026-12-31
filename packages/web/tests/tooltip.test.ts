@@ -67,3 +67,17 @@ test('malformed filters remain visibly unavailable in the tooltip', () => {
     dom.window.close();
   }
 });
+
+test('a failed filter removes overall supporting tags and renders each verdict as text', (t) => {
+  const dom = new JSDOM();
+  (globalThis as any).document = dom.window.document;
+  t.after(() => dom.window.close());
+  const tip = tagTooltip(['SMOKE', '<img>'], compileTagRules(['smoke', '!<img>']));
+  assert.match(tip.textContent!, /0 tags supporting match: None/);
+  assert.match(tip.textContent!, /2 tags not supporting match: SMOKE, <img>/);
+  assert.match(tip.textContent!, /Does not match all filter values/);
+  assert.match(tip.textContent!, /Filter value 1: matched/);
+  assert.match(tip.textContent!, /Filter value 2: not matched/);
+  assert.match(tip.textContent!, /<img>: present/);
+  assert.equal(tip.querySelector('img'), null, 'tag names must never become markup');
+});

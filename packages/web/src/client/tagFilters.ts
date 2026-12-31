@@ -124,7 +124,7 @@ export function compileTagRules(filters: readonly string[] = []): EvaluateTagRul
   } catch (error) {
     const result: TagRuleEvaluation = {
       matches: null, contributingTags: [], filters: [],
-      error: error instanceof Error ? error.message : String(error),
+      error: (error as Error).message,
     };
     return () => result;
   }
